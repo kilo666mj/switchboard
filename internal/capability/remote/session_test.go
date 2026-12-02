@@ -143,7 +143,7 @@ func TestSharedReconnectFailureAndBackoff(t *testing.T) {
 	}
 }
 
-func TestPollRecoversAfterUnauthorizedClosesTransport(t *testing.T) {
+func TestPollAfterUnauthorizedResponse(t *testing.T) {
 	var lists, calls atomic.Int32
 	var denyTool atomic.Bool
 	server := mcpkit.MustServer(mcpkit.ServerConfig{Name: "source", Version: "test"})
@@ -189,21 +189,23 @@ func TestPollRecoversAfterUnauthorizedClosesTransport(t *testing.T) {
 	poll := func() (*mcp.CallToolResult, error) {
 		return item.ExecuteReadOnly(t.Context(), "source_poll", map[string]any{})
 	}
-	// The first 401 may be reported directly. The next poll must recover even
-	// when the SDK now returns ErrConnectionClosed wrapped around that 401.
-	_, _ = poll()
+	// A single unauthorized response on a stateless request leaves the
+	// session available for the next poll.
+	if result, err := poll(); err == nil && !result.IsError {
+		t.Fatal("first poll unexpectedly succeeded")
+	}
 	if result, err := poll(); err != nil || result.IsError {
 		t.Fatalf("poll after 401: %v, %v", result, err)
 	}
-	if lists.Load() != 2 {
-		t.Fatalf("catalogs loaded = %d, want 2", lists.Load())
+	if lists.Load() != 1 || calls.Load() != 2 {
+		t.Fatalf("catalog loads = %d, tool calls = %d, want 1 and 2", lists.Load(), calls.Load())
 	}
 	denyTool.Store(true)
 	before := calls.Load()
 	if result, err := poll(); err != nil || !result.IsError {
 		t.Fatalf("tool denial: %v, %v", result, err)
 	}
-	if calls.Load() != before+1 || lists.Load() != 2 {
+	if calls.Load() != before+1 || lists.Load() != 1 {
 		t.Fatal("ordinary permission denial triggered recovery or replay")
 	}
 }
