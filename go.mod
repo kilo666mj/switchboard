@@ -6,7 +6,7 @@ toolchain go1.27.5
 
 require (
 	github.com/coreos/go-oidc/v3 v3.22.0
-	github.com/google/jsonschema-go v0.4.3
+	github.com/google/jsonschema-go v0.4.4
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	go.michaelspost.com/mcpkit v0.2.1
 	golang.org/x/oauth2 v0.38.0
